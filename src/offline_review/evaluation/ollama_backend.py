@@ -150,6 +150,34 @@ class _OllamaStatus(Exception):
         self.status = status
 
 
+def probe_loopback(opener: _Opener | None = None, timeout: float = 3.0) -> dict[str, object]:
+    """Ask the loopback server for its version. A reply is not proof that no other socket exists."""
+
+    url = endpoint("/api/version")
+    validate_request_url(url)
+    open_fn = opener if opener is not None else build_loopback_opener().open
+    request = urllib.request.Request(url, headers={"Accept": "application/json"}, method="GET")
+    try:
+        with open_fn(request, timeout=timeout) as response:
+            status = int(getattr(response, "status", 200))
+            raw = response.read(4096)
+    except (TimeoutError, urllib.error.URLError, OSError, UsageError):
+        return {"listening": False, "origin": OLLAMA_ORIGIN, "proof_of_isolation": False, "version": ""}
+    version = ""
+    try:
+        parsed = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError):
+        parsed = None
+    if isinstance(parsed, dict) and isinstance(parsed.get("version"), str):
+        version = parsed["version"]
+    return {
+        "listening": status == 200 and bool(version),
+        "origin": OLLAMA_ORIGIN,
+        "proof_of_isolation": False,
+        "version": version,
+    }
+
+
 def build_loopback_opener() -> urllib.request.OpenerDirector:
     """Open loopback requests without environment proxies or redirects."""
 

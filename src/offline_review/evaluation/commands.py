@@ -109,6 +109,27 @@ def add_evaluation_parsers(subcommands: argparse._SubParsersAction[argparse.Argu
     record.add_argument("--base-commit", default=None, help="40-character base commit for this judgment")
     record.add_argument("--head-commit", default=None, help="40-character head commit for this judgment")
     record.add_argument("--automatic-class", default=None, help="Automatic class recorded before the manual decision")
+    preflight = subcommands.add_parser(
+        "field-preflight",
+        help="Check Python 3.13 and whether the loopback Ollama listener answers",
+    )
+    preflight.add_argument("--output", required=True, help="JSON report path")
+    preflight.add_argument(
+        "--require-listener",
+        action="store_true",
+        help="Exit 2 when http://127.0.0.1:11434/api/version does not answer",
+    )
+
+
+def run_field_preflight(args: argparse.Namespace, *, opener=None, version: str | None = None) -> int:
+    from offline_review.evaluation.field_preflight import write_preflight
+
+    report = write_preflight(Path(args.output), opener=opener, version=version)
+    if report.get("python_supported") is not True:
+        return 2
+    if args.require_listener and report.get("ready_for_model") is not True:
+        return 2
+    return 0
 
 
 def run_evaluate_context(args: argparse.Namespace) -> int:

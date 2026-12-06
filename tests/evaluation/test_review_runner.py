@@ -139,12 +139,57 @@ class ReviewRunnerTests(unittest.TestCase):
                 {"excerpts": [{"content": "export const loadBeaconsEffect = createEffect(() => of());\n", "line_end": 1, "line_start": 1, "path": EFFECTS, "revision": "head"}], "line_count": 1, "unit_id": "unit-1"},
                 {"excerpts": [{"content": "export const other = 1;\n", "line_end": 1, "line_start": 1, "path": "src/app/beacon/beacon.reducer.ts", "revision": "head"}], "line_count": 1, "unit_id": "unit-2"},
             ]
-            record = execute_run(context(units=units), Path(temp) / "two", MockBackend('{"findings":[]}'), now="2026-11-23T00:00:00+00:00")
-            self.assertEqual(record["review_coverage"], "partial")
-            self.assertEqual(record["reviewed_unit_count"], 1)
+            backend = MockBackend('{"findings":[]}')
+            output = Path(temp) / "two"
+            record = execute_run(context(units=units), output, backend, now="2026-11-23T00:00:00+00:00")
+            self.assertEqual(backend.calls, 2)
+            self.assertEqual(record["review_coverage"], "complete")
+            self.assertEqual(record["reviewed_unit_count"], 2)
             self.assertEqual(record["review_unit_count"], 2)
-            self.assertEqual(record["review_units"][1]["status"], "not_run")
+            self.assertEqual(record["review_units"][1]["status"], "completed")
             self.assertEqual(record["quality_measurement"], "not_measured")
+            self.assertTrue((output / "units" / "unit-2" / "findings.json").is_file())
+            root_prompt = (output / "review-input.md").read_text(encoding="utf-8")
+            self.assertNotIn("export const other", root_prompt)
+            notice = (output / "field-notice.md").read_text(encoding="utf-8")
+            self.assertIn("指摘が空でも", notice)
+            self.assertIn("fetch", notice)
+            self.assertIn("127.0.0.1", notice)
+
+    def test_a_later_over_limit_unit_leaves_the_run_partial(self) -> None:
+        first = {
+            "excerpts": [
+                {
+                    "content": "export const loadBeaconsEffect = createEffect(() => of());\n",
+                    "line_end": 1,
+                    "line_start": 1,
+                    "path": EFFECTS,
+                    "revision": "head",
+                }
+            ],
+            "line_count": 1,
+            "unit_id": "unit-1",
+        }
+        overflow = [
+            {
+                "content": f"export const item{index} = {index};\n",
+                "line_end": 1,
+                "line_start": 1,
+                "path": f"src/app/file{index}.ts",
+                "revision": "head",
+            }
+            for index in range(4)
+        ]
+        units = [first, {"excerpts": overflow, "line_count": 4, "unit_id": "unit-2"}]
+        with tempfile.TemporaryDirectory() as temp:
+            backend = MockBackend('{"findings":[]}')
+            output = Path(temp) / "partial"
+            record = execute_run(context(units=units), output, backend)
+            self.assertEqual(backend.calls, 1)
+            self.assertEqual(record["status"], "not_evaluated")
+            self.assertEqual(record["review_coverage"], "partial")
+            self.assertEqual(record["reason"], "unreviewed_units")
+            self.assertTrue((output / "units" / "unit-2" / "input-block.json").is_file())
 
     def test_cli_mock_run_has_no_ground_truth_argument(self) -> None:
         parser = build_parser()

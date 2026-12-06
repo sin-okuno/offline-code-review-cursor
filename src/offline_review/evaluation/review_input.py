@@ -69,11 +69,12 @@ def load_review_context(path: Path) -> dict[str, object]:
 def build_review_input(
     context: dict[str, object],
     *,
+    unit_id: str = REVIEW_UNIT_ID,
     max_files: int = MAX_INPUT_FILES,
     max_file_bytes: int = MAX_FILE_BYTES,
     max_unit_lines: int = MAX_UNIT_LINES,
 ) -> dict[str, object]:
-    """Return the unit-1 prompt, or a block record when the input cannot be sent."""
+    """Return one unit prompt, or a block record when that unit cannot be sent."""
 
     if max_files < 1 or max_file_bytes < 1 or max_unit_lines < 1:
         raise UsageError("review input limits must be positive")
@@ -83,41 +84,43 @@ def build_review_input(
     angular = context.get("angular_context")
     if not isinstance(angular, dict):
         raise UsageError("review context has no angular_context")
+    if not re.fullmatch(r"unit-[1-9][0-9]*", unit_id):
+        raise UsageError("review unit id is not valid")
     raw_units = angular.get("review_units")
     if not isinstance(raw_units, list):
         raise UsageError("review context has no review_units")
-    units = [item for item in raw_units if isinstance(item, dict) and item.get("unit_id") == REVIEW_UNIT_ID]
+    units = [item for item in raw_units if isinstance(item, dict) and item.get("unit_id") == unit_id]
     base = _sha(comparison.get("base_commit"))
     head = _sha(comparison.get("head_commit"))
     if len(units) > 1:
-        raise UsageError("review context has more than one unit-1")
+        raise UsageError(f"review context has more than one {unit_id}")
     if not units:
-        return _block("missing_review_unit", base, head, 0, ())
+        return _block("missing_review_unit", base, head, 0, (), unit_id)
     unit = units[0]
     declared = unit.get("line_count")
     if isinstance(declared, bool) or not isinstance(declared, int) or declared < 0:
-        raise UsageError("unit-1 line_count must be a non-negative integer")
+        raise UsageError(f"{unit_id} line_count must be a non-negative integer")
     excerpts = _excerpts(unit.get("excerpts"))
     if not excerpts:
-        return _block("empty_review_unit", base, head, declared, ())
+        return _block("empty_review_unit", base, head, declared, (), unit_id)
     paths = tuple(sorted({item["path"] for item in excerpts}))
     counted = sum(_line_count(item["content"]) for item in excerpts)
     if len(paths) > max_files:
-        return _block("too_many_files", base, head, max(declared, counted), paths)
+        return _block("too_many_files", base, head, max(declared, counted), paths, unit_id)
     if declared > max_unit_lines or counted > max_unit_lines:
-        return _block("unit_too_long", base, head, max(declared, counted), paths)
+        return _block("unit_too_long", base, head, max(declared, counted), paths, unit_id)
     per_path: dict[str, int] = {}
     for item in excerpts:
         encoded = len(item["content"].encode("utf-8"))
         per_path[item["path"]] = per_path.get(item["path"], 0) + encoded
         if encoded > max_file_bytes or per_path[item["path"]] > max_file_bytes:
-            return _block("file_too_large", base, head, max(declared, counted), paths)
+            return _block("file_too_large", base, head, max(declared, counted), paths, unit_id)
     prompt = _render(base, head, excerpts)
     if len(prompt.encode("utf-8")) > max_file_bytes:
-        return _block("prompt_too_large", base, head, max(declared, counted), paths)
+        return _block("prompt_too_large", base, head, max(declared, counted), paths, unit_id)
     leaked = structural_leaks(prompt)
     if leaked:
-        return _block("label_leak", base, head, max(declared, counted), paths)
+        return _block("label_leak", base, head, max(declared, counted), paths, unit_id)
     return {
         "base_commit": base,
         "blocked": False,
@@ -126,7 +129,7 @@ def build_review_input(
         "prompt": prompt,
         "prompt_bytes": len(prompt.encode("utf-8")),
         "reason": "",
-        "review_unit_id": REVIEW_UNIT_ID,
+        "review_unit_id": unit_id,
         "schema_version": "1.0",
         "source_files": list(paths),
     }
@@ -238,6 +241,7 @@ def _block(
     head: str,
     line_count: int,
     paths: tuple[str, ...],
+    unit_id: str,
 ) -> dict[str, object]:
     return {
         "base_commit": base,
@@ -247,7 +251,7 @@ def _block(
         "prompt": "",
         "prompt_bytes": 0,
         "reason": reason,
-        "review_unit_id": REVIEW_UNIT_ID,
+        "review_unit_id": unit_id,
         "schema_version": "1.0",
         "source_files": list(paths),
     }

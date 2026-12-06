@@ -30,6 +30,7 @@ from offline_review.evaluation.commands import (
     run_run_review,
     run_score_review,
     run_summarize_reviews,
+    run_field_preflight,
 )
 from offline_review.reporters import write_reports
 
@@ -186,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_summarize_reviews(args)
         if args.command == "record-adjudication":
             return run_record_adjudication(args)
+        if args.command == "field-preflight":
+            return run_field_preflight(args)
         parser.print_help(sys.stderr)
         return 2
     except UsageError as exc:

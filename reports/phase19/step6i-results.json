@@ -1,0 +1,19 @@
+{
+  "cases_completed": 21,
+  "cases_not_evaluated": 1,
+  "cases_partial": 0,
+  "connection_observation": "ss -tpn every 5 seconds showed only 127.0.0.1. This is not a full packet capture.",
+  "document": "phase19_step6i_results",
+  "elapsed_seconds_sum": 948.514,
+  "host_free_mb_min_after_wait": 1911,
+  "mem_available_kb_min": 3414928,
+  "not_evaluated_cases": ["ANG-002"],
+  "not_evaluated_reason": "parse_error: line was the string 43",
+  "prompt_change": "Each excerpt heading says Base revision or Head revision.",
+  "prompt_id": "phase19-review-4",
+  "prompt_sha256": "21ac6b7f05997de49d7eab102bba466d5ba47566a2ec2955efd88bfaf3e1dfd3",
+  "quality_measurement": "not_measured",
+  "schema_version": "1.0",
+  "scorer_changed": false,
+  "swap_free_kb_min": 2092148
+}

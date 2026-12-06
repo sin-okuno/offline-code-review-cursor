@@ -11,8 +11,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol
 
-from offline_review.evaluation.review_coverage import coverage, unit_ids, unit_states
+from offline_review.evaluation.review_coverage import coverage, unit_ids
 from offline_review.evaluation.review_input import PROMPT_ID, PROMPT_SHA256, build_review_input, load_review_context
+from offline_review.evaluation.field_notice import write_field_notice
 from offline_review.evaluation.review_schema import MAX_RESPONSE_BYTES, parse_model_output
 from offline_review.models import UsageError
 from offline_review.reporters import _write_atomic, is_reparse_point
@@ -95,88 +96,118 @@ def execute_run(
     case_id: str = "",
     now: str | None = None,
 ) -> dict[str, object]:
-    """Write the prompt, the raw reply, and a run record. Scoring is a separate step."""
+    """Write one prompt, reply, and run record per review unit. Scoring is a separate step."""
 
     if case_id and not _case_id_ok(case_id):
         raise UsageError("case_id is not a known evaluation id")
     _prepare_dir(output_dir)
-    prepared = build_review_input(context)
     started = now if now is not None else datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     clock = time.perf_counter()
+    states: list[dict[str, str]] = []
+    details: list[dict[str, object]] = []
+    primary: dict[str, object] | None = None
+    primary_result: BackendResult | None = None
+    primary_parsed = False
+    primary_findings = 0
+    for unit_id in unit_ids(context):
+        prepared = build_review_input(context, unit_id=unit_id)
+        destination = output_dir if unit_id == "unit-1" else output_dir / "units" / unit_id
+        state, detail, result, parsed, findings = _review_unit(destination, prepared, backend)
+        states.append(state)
+        details.append(detail)
+        if unit_id == "unit-1":
+            primary = prepared
+            primary_result = result
+            primary_parsed = parsed
+            primary_findings = findings
+    elapsed = round(time.perf_counter() - clock, 6)
+    if primary is None:
+        primary = build_review_input(context)
+    completed = [item for item in states if item["status"] == "completed"]
+    failed = [item for item in states if item["status"] != "completed"]
+    if failed and completed:
+        reason = "unreviewed_units"
+    elif failed:
+        reason = failed[0]["reason"]
+    else:
+        reason = ""
+    record = _record(
+        primary,
+        backend,
+        status="completed" if not failed else "not_evaluated",
+        reason=reason,
+        started=started,
+        elapsed=elapsed,
+        case_id=case_id,
+        parsed=primary_parsed and not failed,
+        result=primary_result,
+        finding_count=primary_findings,
+        context=context,
+        states=states,
+        unit_results=details,
+    )
+    _write_json(output_dir / "run-record.json", record)
+    write_field_notice(output_dir, record, context)
+    return record
+
+
+def _review_unit(
+    destination: Path,
+    prepared: dict[str, object],
+    backend: ReviewBackend,
+) -> tuple[dict[str, str], dict[str, object], BackendResult | None, bool, int]:
+    """Review one unit. A blocked or unparsed unit does not become an empty finding list."""
+
+    unit_id = str(prepared["review_unit_id"])
+    _prepare_dir(destination)
     if prepared["blocked"]:
-        record = _record(
-            prepared,
-            backend,
-            status="not_evaluated",
-            reason=str(prepared["reason"]),
-            started=started,
-            elapsed=0.0,
-            case_id=case_id,
-            parsed=False,
-            context=context,
+        reason = str(prepared["reason"])
+        _write_json(destination / "input-block.json", {"reason": reason, "schema_version": "1.0"})
+        return (
+            {"reason": reason, "status": "not_evaluated", "unit_id": unit_id},
+            {"finding_count": 0, "parsed": False, "reason": reason, "status": "not_evaluated", "unit_id": unit_id},
+            None,
+            False,
+            0,
         )
-        _write_json(output_dir / "input-block.json", {"reason": prepared["reason"], "schema_version": "1.0"})
-        _write_json(output_dir / "run-record.json", record)
-        return record
     prompt = str(prepared["prompt"])
-    _write_atomic(output_dir / "review-input.md", prompt)
+    _write_atomic(destination / "review-input.md", prompt)
     try:
         result = backend.generate(prompt)
     except TimeoutError:
         result = BackendResult(status="timeout", text="")
     except Exception:
         result = BackendResult(status="backend_error", text="")
-    elapsed = round(time.perf_counter() - clock, 6)
     if result.status != "completed":
-        record = _record(
-            prepared,
-            backend,
-            status="not_evaluated",
-            reason=result.status,
-            started=started,
-            elapsed=elapsed,
-            case_id=case_id,
-            parsed=False,
-            result=result,
-            context=context,
+        return (
+            {"reason": result.status, "status": "not_evaluated", "unit_id": unit_id},
+            {"finding_count": 0, "parsed": False, "reason": result.status, "status": "not_evaluated", "unit_id": unit_id},
+            result,
+            False,
+            0,
         )
-        _write_json(output_dir / "run-record.json", record)
-        return record
     if result.text:
-        _write_atomic(output_dir / "raw-response.txt", result.text)
+        _write_atomic(destination / "raw-response.txt", result.text)
     try:
         parsed = parse_model_output(result.text)
     except UsageError:
-        record = _record(
-            prepared,
-            backend,
-            status="not_evaluated",
-            reason="parse_error",
-            started=started,
-            elapsed=elapsed,
-            case_id=case_id,
-            parsed=False,
-            result=result,
-            context=context,
+        return (
+            {"reason": "parse_error", "status": "not_evaluated", "unit_id": unit_id},
+            {"finding_count": 0, "parsed": False, "reason": "parse_error", "status": "not_evaluated", "unit_id": unit_id},
+            result,
+            False,
+            0,
         )
-        _write_json(output_dir / "run-record.json", record)
-        return record
-    _write_json(output_dir / "findings.json", parsed)
-    record = _record(
-        prepared,
-        backend,
-        status="completed",
-        reason="",
-        started=started,
-        elapsed=elapsed,
-        case_id=case_id,
-        parsed=True,
-        result=result,
-        finding_count=len(parsed["findings"]) if isinstance(parsed["findings"], list) else 0,
-        context=context,
+    parsed["review_unit_id"] = unit_id
+    count = len(parsed["findings"]) if isinstance(parsed["findings"], list) else 0
+    _write_json(destination / "findings.json", parsed)
+    return (
+        {"reason": "", "status": "completed", "unit_id": unit_id},
+        {"finding_count": count, "parsed": True, "reason": "", "status": "completed", "unit_id": unit_id},
+        result,
+        True,
+        count,
     )
-    _write_json(output_dir / "run-record.json", record)
-    return record
 
 
 def _record(
@@ -192,18 +223,33 @@ def _record(
     result: BackendResult | None = None,
     finding_count: int = 0,
     context: dict[str, object] | None = None,
+    states: list[dict[str, str]] | None = None,
+    unit_results: list[dict[str, object]] | None = None,
 ) -> dict[str, object]:
     seed_supported = bool(result.seed_supported) if result is not None else False
     live = bool(backend.live)
-    reviewed = "completed" if status == "completed" and parsed else "not_evaluated"
-    reviewed_id = str(prepared["review_unit_id"])
-    ids = unit_ids(context or {})
-    if reviewed_id not in ids:
-        ids = [reviewed_id, *ids]
-    states = unit_states(ids, reviewed_id, reviewed, reason or status)
+    if states is None:
+        reviewed = "completed" if status == "completed" and parsed else "not_evaluated"
+        reviewed_id = str(prepared["review_unit_id"])
+        ids = unit_ids(context or {})
+        if reviewed_id not in ids:
+            ids = [reviewed_id, *ids]
+        states = []
+        for unit_id in ids:
+            if unit_id == reviewed_id:
+                states.append(
+                    {
+                        "reason": "" if reviewed == "completed" else reason or status,
+                        "status": reviewed,
+                        "unit_id": unit_id,
+                    }
+                )
+            else:
+                states.append({"reason": "not_run", "status": "not_run", "unit_id": unit_id})
     summary = coverage(states)
     measured = live and summary["review_coverage"] == "complete" and status == "completed" and parsed
     identity = _run_id(prepared, backend.name, case_id, started)
+    source_files = prepared["source_files"] if isinstance(prepared.get("source_files"), list) else []
     return {
         "backend": backend.name,
         "base_commit": prepared["base_commit"],
@@ -213,7 +259,7 @@ def _record(
         "elapsed_seconds": elapsed,
         "finding_count": finding_count,
         "head_commit": prepared["head_commit"],
-        "input_files": 1 if not prepared["blocked"] else 0,
+        "input_files": 0 if prepared["blocked"] else len(source_files),
         "limit_reason": reason if prepared["blocked"] else "",
         "line_count": prepared["line_count"],
         "live_model": live,
@@ -237,10 +283,11 @@ def _record(
         "schema_version": "1.0",
         "seed": result.seed if result is not None else None,
         "seed_supported": seed_supported,
-        "source_files": prepared["source_files"],
+        "source_files": source_files,
         "started_at": started,
         "status": status,
         "temperature": result.temperature if result is not None else None,
+        "unit_results": unit_results or [],
     }
 
 

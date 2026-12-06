@@ -81,6 +81,9 @@ class ReviewInputTests(unittest.TestCase):
             self.assertNotIn(banned, REVIEW_INSTRUCTIONS)
         self.assertEqual(PROMPT_ID, "phase19-review-2")
         self.assertIn("check the changed lines in the excerpts again", REVIEW_INSTRUCTIONS)
+        self.assertNotIn("Set line to a changed line", REVIEW_INSTRUCTIONS)
+        self.assertNotIn("Base revision or Head revision", REVIEW_INSTRUCTIONS)
+        self.assertIn("Revision: head", str(prepared["prompt"]))
         self.assertNotIn("If you find no defect, return an empty findings list.", REVIEW_INSTRUCTIONS)
 
     def test_real_case_labels_are_not_added_to_the_prompt(self) -> None:

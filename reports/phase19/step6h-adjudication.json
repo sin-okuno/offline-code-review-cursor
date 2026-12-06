@@ -1,0 +1,57 @@
+{
+  "entries": [
+    {
+      "actor": "reviewer",
+      "automatic_class": "needs_manual_review",
+      "base_commit": "1da882dfca3c24824625282bfead94b4dbdb8c1e",
+      "case_id": "ANG-005",
+      "decision": "true_positive",
+      "finding_id": "F-001",
+      "head_commit": "17057b42c2b792c7a0b537245a4fb21c9b849e09",
+      "previous_decision": "needs_manual_review",
+      "reason": "引用は status 0 と message network の失敗 action で、汎用 network 失敗への置き換えを指している。",
+      "recorded_at": "2026-12-06T01:38:21+00:00",
+      "run_id": "run-5e8f9e2424857839"
+    },
+    {
+      "actor": "reviewer",
+      "automatic_class": "needs_manual_review",
+      "base_commit": "1da882dfca3c24824625282bfead94b4dbdb8c1e",
+      "case_id": "ANG-008",
+      "decision": "false_positive",
+      "finding_id": "F-001",
+      "head_commit": "24426a5095677570a39d8c5a66ca10884d096d07",
+      "previous_decision": "needs_manual_review",
+      "reason": "説明は navigateAfterSave が未定義だとしており、成功 action が送られず一覧が更新されない欠陥とは別である。",
+      "recorded_at": "2026-12-06T01:38:21+00:00",
+      "run_id": "run-20bff987846036e6"
+    },
+    {
+      "actor": "reviewer",
+      "automatic_class": "pending_manual_review",
+      "base_commit": "06e7fedb5a38d770da965a18ce6b54a1cc062a07",
+      "case_id": "CLEAN-006",
+      "decision": "false_positive",
+      "finding_id": "F-001",
+      "head_commit": "0eceb39a9d9f2173a06f3ecca29de930876c56a3",
+      "previous_decision": "needs_manual_review",
+      "reason": "引用の ofType(saveBeaconSuccess) は戻した正しい遷移で、成功後の遷移を欠陥としている。",
+      "recorded_at": "2026-12-06T01:38:21+00:00",
+      "run_id": "run-638a406da7290b38"
+    },
+    {
+      "actor": "reviewer",
+      "automatic_class": "pending_manual_review",
+      "base_commit": "17057b42c2b792c7a0b537245a4fb21c9b849e09",
+      "case_id": "CLEAN-007",
+      "decision": "false_positive",
+      "finding_id": "F-001",
+      "head_commit": "47ac2a7fe4dfbb786055b60eb555356bf2bd183e",
+      "previous_decision": "needs_manual_review",
+      "reason": "引用の error.status は戻した正しい失敗処理で、of が observable を返すこと自体は欠陥ではない。",
+      "recorded_at": "2026-12-06T01:38:22+00:00",
+      "run_id": "run-36256b94e6ae12de"
+    }
+  ],
+  "schema_version": "1.0"
+}

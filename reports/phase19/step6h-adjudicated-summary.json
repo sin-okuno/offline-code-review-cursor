@@ -1,0 +1,16 @@
+{
+  "defect_cases_available": 10,
+  "document": "phase19_quality",
+  "f1": "未測定",
+  "false_negatives": "未測定",
+  "false_positives": "未測定",
+  "operational_proof": false,
+  "precision": "未測定",
+  "quality_measurement": "not_measured",
+  "reason": "No live local-model run is recorded. Mock and unavailable runs are not review quality.",
+  "recall": "未測定",
+  "repaired_cases_available": 0,
+  "sample_note": "ANG-001 through ANG-010 are a ten-case sample. A live run on that sample would still not prove production readiness.",
+  "schema_version": "1.0",
+  "true_positives": "未測定"
+}

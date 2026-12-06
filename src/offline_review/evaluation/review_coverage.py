@@ -1,7 +1,7 @@
 """Record which review units were actually reviewed.
 
-``run-review`` still sends unit-1 only. Later units stay ``not_run`` until a
-separate run reviews them. A case is ``complete`` only when every unit completed.
+``run-review`` reviews every unit in order. Each unit keeps the 3-file and
+2000-line budget. A case is ``complete`` only when every unit completed.
 """
 
 from __future__ import annotations
