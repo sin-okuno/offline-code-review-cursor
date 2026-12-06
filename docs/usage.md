@@ -1,8 +1,8 @@
-# Offline review CLI usage
+# オフラインレビュー CLI の使い方
 
-This tool is a local, read-only context extractor. It resolves the requested revisions to commit object IDs, diffs those commits, and writes changed paths, old and new line ranges, affected Python definitions, and file-level import candidates. Angular template and component analysis stays out of scope and is labeled in the report.
+このツールは、ローカルで読み取り専用のコンテキスト抽出です。要求されたリビジョンを commit のオブジェクト id に解決し、その commit 間の差分を取り、変更パス、古い行範囲と新しい行範囲、影響を受ける Python の定義、ファイル単位の import 候補を書きます。Angular のテンプレートとコンポーネントの解析は対象外で、レポートにもその旨が書かれます。
 
-## Command
+## コマンド
 
 ```text
 python -m offline_review analyze --repo PATH --base REF --head REF --output DIR --comparison merge-base|direct [--python-root REL ...] [--cache DIR]
@@ -15,89 +15,89 @@ $env:PYTHONPATH = "src"
 python -m offline_review analyze --repo PATH --base REF --head REF --output DIR --comparison merge-base --python-root src --cache DIR
 ```
 
-`--repo`, `--base`, `--head`, `--output`, and `--comparison` are required. `--python-root` and `--cache` are optional. `--python-root` may be repeated. There is no hidden comparison mode, output location, import root, or cache directory.
+`--repo`、`--base`、`--head`、`--output`、`--comparison` は必須です。`--python-root` と `--cache` は任意です。`--python-root` は繰り返せます。比較方法、出力先、import の起点、キャッシュディレクトリに、隠れた既定値はありません。
 
-The process exit codes are:
+終了コードは次のとおりです。
 
-| Exit | Meaning |
+| 終了コード | 意味 |
 | --- | --- |
-| 0 | Both reports were written. Warnings may still say coverage is partial. |
-| 1 | A revision, Git read, or diff parse failed. No report is written. |
-| 2 | The invocation is invalid, including an output directory inside the repository. |
+| 0 | 2つのレポートを書いた。警告で、カバレッジが部分的だと示されることがある |
+| 1 | リビジョンの解決、Git の読み取り、または差分の解析に失敗した。レポートは書かない |
+| 2 | 呼び出しが不正である。出力ディレクトリがリポジトリの中にある場合を含む |
 
-`--output` must be outside the work tree and outside `.git`. This repository ignores `output/`.
+`--output` は作業ツリーの外、かつ `.git` の外にします。このリポジトリは `output/` を Git の対象外にしています。
 
-The reports are `review-context.json` and `review-context.md`. The JSON schema version is `1.1.0`. Object keys are sorted so the same commits produce the same bytes. The phase field is `2-python`. Schema 1.1.0 adds affected Python symbols and file-level import relationships to the 1.0.0 diff report.
+レポートは `review-context.json` と `review-context.md` です。JSON スキーマの版は `1.1.0` です。オブジェクトのキーはソートされるので、同じ commit なら同じバイト列になります。phase フィールドは `2-python` です。スキーマ 1.1.0 は、1.0.0 の差分レポートに、影響を受ける Python のシンボルとファイル単位の import 関係を加えています。
 
-## Comparison modes
+## 比較の方式
 
-Both modes first resolve `--base` and `--head` with `git rev-parse --verify <rev>^{commit}`. Later diff commands receive those full object IDs, not the original ref text.
+どちらの方式も、最初に `--base` と `--head` を `git rev-parse --verify <rev>^{commit}` で解決します。その後の diff には、元の ref の文字列ではなく、解決したオブジェクト id を渡します。
 
-`merge-base` is three-dot comparison. The diff base is the commit returned by `git merge-base <base> <head>`, and the diff is that commit to head. This matches `git diff <base>...<head>`: changes reachable from head since the histories diverged. If Git finds several merge bases, the report lists them and diffs the single commit `git merge-base` selects. Unrelated histories have no merge base, and this mode stops with an error.
+`merge-base` は three-dot の比較です。差分の起点は `git merge-base <base> <head>` が返す commit で、差分はその commit から head までです。これは `git diff <base>...<head>` と同じで、履歴が分岐したあと head から到達できる変更です。Git が複数の merge base を見つけたときは、レポートにそれらを列挙し、`git merge-base` が選んだ 1 つの commit で差分を取ります。共通の歴史が無いときは merge base が無く、この方式はエラーで止まります。
 
-`direct` is two-dot comparison. The diff is from the resolved base commit to the resolved head commit, matching `git diff <base> <head>`. The merge base is still recorded when it exists. It is not the diff base. Unrelated histories produce a report with a `NO_MERGE_BASE` warning.
+`direct` は two-dot の比較です。差分は、解決した base の commit から解決した head の commit までで、`git diff <base> <head>` と同じです。merge base が存在するときは記録しますが、差分の起点にはしません。共通の歴史が無い場合もレポートを作り、`NO_MERGE_BASE` の警告を付けます。
 
-On a linear history the two modes select the same diff base, because the base commit is the merge base.
+履歴が一直線のときは、base の commit が merge base になるので、2つの方式は同じ差分の起点を選びます。
 
-## What the report contains
+## レポートに入るもの
 
-Each changed file records status, similarity for renames and copies, old and new paths, modes, blob IDs, the diff-base commit, the head commit, and hunks. A hunk records its header as evidence and the old and new changed line numbers. Deletion-only hunks have a new count of zero and no new line numbers. Addition-only hunks have an old count of zero.
+変更されたファイルごとに、状態、リネームとコピーの類似度、古いパスと新しいパス、モード、blob id、差分の起点 commit、head の commit、hunk を記録します。hunk は、ヘッダを証拠として、変更された古い行番号と新しい行番号を記録します。削除だけの hunk は、新しい側の行数が 0 で、新しい行番号はありません。追加だけの hunk は、古い側の行数が 0 です。
 
-The same Git rename and copy detection as `git diff -M -C` is enabled, with `diff.renameLimit=10000`. `-C` finds copies whose source was modified in the same diff. It does not enable `--find-copies-harder`.
+Git のリネームとコピーの検出は `git diff -M -C` と同じで、`diff.renameLimit=10000` です。`-C` は、同じ差分の中で元ファイルも変更されているコピーを見つけます。`--find-copies-harder` は有効にしません。
 
-These cases are reported instead of being treated as normal source text:
+次の場合は、通常のソース本文としては扱わず、明示して報告します。
 
-- Binary files have no line ranges (`BINARY_FILE`).
-- Mode `160000` is a submodule gitlink. The linked repository is not fetched or traversed (`SUBMODULE`).
-- Mode `120000` is a symlink. The target is not followed (`SYMLINK`).
-- A small blob with the Git LFS pointer header is reported as a pointer. Smudge and download are not run (`LFS_POINTER`).
-- Type changes use status `T` (`TYPE_CHANGED`).
-- `.ts`, `.tsx`, `.html`, `.scss`, `.less`, and `.css` paths keep their diffs only (`ANGULAR_SEMANTIC_OUT_OF_SCOPE`).
+- バイナリファイルには行範囲がありません（`BINARY_FILE`）。
+- モード `160000` は submodule の gitlink です。リンク先リポジトリの取得や走査はしません（`SUBMODULE`）。
+- モード `120000` はシンボリックリンクです。リンク先はたどりません（`SYMLINK`）。
+- Git LFS のポインタヘッダを持つ小さな blob は、ポインタとして報告します。smudge とダウンロードは実行しません（`LFS_POINTER`）。
+- 型の変更は状態 `T` です（`TYPE_CHANGED`）。
+- `.ts`、`.tsx`、`.html`、`.scss`、`.less`、`.css` は差分だけを残します（`ANGULAR_SEMANTIC_OUT_OF_SCOPE`）。
 
-## Python symbols and imports
+## Python のシンボルと import
 
-`--python-root` is repeatable and optional. Each value is a repository-relative directory that acts as an import root. `.` means the repository root. There is no hidden root: if the option is omitted, Python files are still parsed, but module names are not assigned and import targets are not matched (`PYTHON_ROOTS_NOT_CONFIGURED`).
+`--python-root` は繰り返せる任意引数です。各値は、リポジトリからの相対ディレクトリで、import の起点になります。`.` はリポジトリのルートです。隠れた起点はありません。この引数を省略しても Python ファイルは解析しますが、モジュール名は付けず、import の宛先も対応付けません（`PYTHON_ROOTS_NOT_CONFIGURED`）。
 
-For every changed `.py` path, the tool reads the blob from the diff-base commit and from the head commit. Changed lines on each side map to the narrowest class, function, async function, or top-level statement, plus the enclosing class and function chain. A deletion-only hunk has old lines and no new lines, so only the old definition is marked affected. Nested functions keep a dotted qualname such as `Outer.method.inner`. Duplicate qualnames gain a `@line` suffix.
+変更された `.py` ごとに、差分の起点 commit と head の commit から blob を読みます。各側の変更行は、最も狭いクラス、関数、async 関数、またはトップレベルの文へ対応付け、囲んでいるクラスと関数の連鎖も付けます。削除だけの hunk には古い行があり新しい行が無いので、古い側の定義だけが影響ありになります。ネストした関数の qualname は `Outer.method.inner` のようにドットでつなぎます。同じ qualname が重複するときは `@line` を付けます。
 
-Syntax errors, undecodable bytes, NUL bytes, and files larger than 1 MiB produce a warning and no symbols for that blob. The line ranges from the diff remain.
+構文エラー、デコードできないバイト、NUL バイト、1 MiB を超えるファイルは警告になり、その blob のシンボルは作りません。差分の行範囲は残ります。
 
-The import index lists every tracked regular `.py` blob in the diff base and in head, parsing each blob once. It records outgoing imports of changed files and incoming imports of their module names, including imports from files that did not change. Certainty is:
+import の索引は、差分の起点と head にある、追跡されている通常の `.py` blob をすべて列挙し、各 blob を 1 回解析します。変更ファイルからの外向き import と、そのモジュール名への内向き import を記録します。変更されていないファイルからの import も含みます。確実さは次のとおりです。
 
-| Certainty | Meaning |
+| 確実さ | 意味 |
 | --- | --- |
-| confirmed | A direct or parent-module import names exactly one file whose module name is unambiguous. |
-| uncertain | The path matches more than one root, more than one file owns the module name, the name may be a submodule or an attribute (`from module import name`), or the call is a literal `import_module` / `__import__`. |
-| unresolved | No indexed file has that module name, or a relative import escapes the package. Standard-library and third-party imports are unresolved unless those files are inside a configured root. |
+| confirmed | 直接の import、または親モジュールの import が、モジュール名が一意なファイルをちょうど 1 つ指している |
+| uncertain | パスが複数の起点に一致する、モジュール名を複数のファイルが持つ、名前がサブモジュールか属性かもしれない（`from module import name`）、または呼び出しがリテラルの `import_module` / `__import__` である |
+| unresolved | そのモジュール名のファイルが索引に無い、または相対 import がパッケージの外へ出ている。標準ライブラリと第三者パッケージの import は、そのファイルが設定した起点の中に無い限り unresolved |
 
-Non-literal dynamic imports are not given a target (`PYTHON_DYNAMIC_IMPORT`). Attribute lookups, Django relations, and name binding inside functions are not resolved. Overlapping roots stay as separate candidate module names instead of silently choosing the longest root.
+リテラルでない動的 import には宛先を付けません（`PYTHON_DYNAMIC_IMPORT`）。属性参照、Django のリレーション、関数内の名前束縛は解決しません。重なる起点は、長い方を黙って選ぶのではなく、別々の候補モジュール名として残します。
 
-`--cache` is an optional directory outside the repository. It stores each commit's parsed symbols and import statements, keyed by the commit id, the parser version, and the exact `--python-root` list. A second run with the same key does not list or parse that commit again. Changing the commit, the parser version, or the roots misses. The directory is capped at 64 MiB by deleting the oldest records first. A single record larger than the cap is kept. The cache holds syntax excerpts and import text, so treat it as confidential. Omit `--cache` to parse on every run. The report bytes do not depend on whether the cache was used.
+`--cache` は、リポジトリの外に置く任意のディレクトリです。commit ごとの解析済みシンボルと import 文を、commit id、パーサの版、`--python-root` の並びそのものをキーにして保存します。同じキーの 2 回目は、その commit の列挙と解析を繰り返しません。commit、パーサの版、起点のいずれかが変わると不一致になります。ディレクトリは 64 MiB を上限にし、古い記録から削除します。上限を超える 1 件の記録はそのまま残します。キャッシュには構文の抜粋と import のテキストが入るので、機密として扱います。毎回解析するときは `--cache` を省略します。レポートのバイト列は、キャッシュを使ったかどうかには依存しません。
 
-The import index is still one walk per commit. Changed files read the forward and reverse maps. They do not scan the tree once per changed file. Source bytes are read in chunks of 32 blobs and dropped after parsing.
+import の索引は、commit ごとに 1 回の走査です。変更ファイルは、前向きと逆向きの対応表を読みます。変更ファイルの数だけツリーを走査することはありません。ソースのバイトは 32 blob ずつ読み、解析後に捨てます。
 
-`analysis_complete` is true only when the report has no partial-coverage reason. Angular files, binaries, submodules, symlinks, LFS pointers, missing roots, unresolved imports, and parse failures keep it false.
+`analysis_complete` が true になるのは、レポートに部分カバレッジの理由が無いときだけです。Angular のファイル、バイナリ、submodule、シンボリックリンク、LFS ポインタ、起点の不足、未解決の import、解析の失敗があると false のままです。
 
-A dirty index, a work tree that differs from HEAD, or untracked files add `WORKTREE_DIRTY`. The diff still uses the resolved commits. Uncommitted file contents are not read and are not copied into the report.
+インデックスが汚れている、作業ツリーが HEAD と違う、未追跡ファイルがある、のいずれかでは `WORKTREE_DIRTY` が付きます。差分が使うのは解決した commit です。未コミットのファイル内容は読まず、レポートにもコピーしません。
 
-## Git safety and residual risk
+## Git の安全性と残るリスク
 
-The CLI allowlists `rev-parse`, `merge-base`, `diff`, `cat-file`, `ls-files`, and `ls-tree`. It refuses `clone`, `fetch`, `pull`, `push`, `remote`, `ls-remote`, `submodule`, and `upload-pack`. Diffs pass `--no-ext-diff` and `--no-textconv`. The Git process is started with `shell=False` and a sanitized environment that drops credential variables such as `GIT_ASKPASS`. Each command also sets `protocol.allow=never`, an empty `credential.helper`, empty aliases for every allowlisted subcommand, `core.fsmonitor` cleared, `GIT_NO_LAZY_FETCH=1`, `GIT_LFS_SKIP_SMUDGE=1`, an empty global and system config, and `core.hooksPath` pointed at an empty temporary directory. Revisions that start with `-`, contain control characters, contain `://`, or contain `ext::` are rejected before Git sees them, and the rejected text is not copied into the error. Blob reads use `git cat-file`, which does not apply smudge filters. Git stderr, syntax-error excerpts, and import evidence are passed through a redactor that removes URL userinfo, bearer tokens, private keys, and `password=` / `secret=` / token assignments.
+CLI が許可する Git の操作は `rev-parse`、`merge-base`、`diff`、`cat-file`、`ls-files`、`ls-tree` です。`clone`、`fetch`、`pull`、`push`、`remote`、`ls-remote`、`submodule`、`upload-pack` は拒否します。diff には `--no-ext-diff` と `--no-textconv` を付けます。Git プロセスは `shell=False` で起動し、`GIT_ASKPASS` などの認証情報の変数を落とした環境を渡します。各コマンドは `protocol.allow=never`、空の `credential.helper`、許可したサブコマンドごとの空の alias、`core.fsmonitor` の解除、`GIT_NO_LAZY_FETCH=1`、`GIT_LFS_SKIP_SMUDGE=1`、空の global と system の config、空の一時ディレクトリを指す `core.hooksPath` も設定します。`-` で始まるリビジョン、制御文字を含むもの、`://` を含むもの、`ext::` を含むものは、Git に渡す前に拒否し、拒否した文字列はエラーへコピーしません。blob の読み取りは `git cat-file` で行い、smudge フィルタは適用しません。Git の標準エラー、構文エラーの抜粋、import の証拠は、URL のユーザー情報、bearer トークン、秘密鍵、`password=` / `secret=` / token の代入を除く処理を通します。
 
-The output directory is resolved before writing. A path whose real location is inside the work tree or the git directory is rejected. A report file that is already a symlink or junction is also rejected, and each report is written to a new temporary file in that directory and then renamed over the destination. The report stores paths, blob ids, hunk headers, changed line numbers, syntax excerpts, and the resolved repository path. It does not store full file bodies. Treat the directory as confidential anyway. Delete reports when they are no longer needed; the tool does not upload them or apply a retention period.
+出力ディレクトリは、書く前に解決します。実体が作業ツリーまたは git ディレクトリの中にあるパスは拒否します。すでにシンボリックリンクやジャンクションになっているレポートファイルも拒否します。各レポートは、そのディレクトリの新しい一時ファイルへ書いてから、宛先へリネームします。レポートが保存するのは、パス、blob id、hunk ヘッダ、変更行番号、構文の抜粋、解決したリポジトリのパスです。ファイル本文の全体は保存しません。それでもディレクトリは機密として扱います。不要になったレポートは削除します。このツールはアップロードせず、保存期間も適用しません。
 
-Residual risk remains:
+残るリスクは次のとおりです。
 
-- The `git` executable on `PATH` is trusted. A replaced Git binary can ignore these flags.
-- Repository-local configuration is overridden for hooks, external diff, textconv, fsmonitor, credential helpers, allowlisted aliases, protocol, and rename limits on the commands this tool runs. Other Git tools used outside this CLI are unchanged. Built-in Git commands are not replaced by aliases; the empty alias settings are defense in depth.
-- `protocol.allow=never` blocks Git transports for these commands. It is not an operating-system firewall. Network enforcement on Windows or WSL is a separate control. `HOME` is still passed so Git can start; a trusted Git could read a credential store if a command asked it to. These commands do not.
-- A symlink created in the output directory after the reparse check and before the rename can still win a race. The tool does not hold a lock across that window.
-- Company remote authentication, including HTTPS client certificates, stays with the approved Git client that fetched the repository before review. This tool never configures certificates or keys.
-- Without `--cache`, indexing reads every regular `.py` blob in both selected commits once. That cost follows the size of the Python trees, not the number of changed files times the size of the tree. `--cache` keeps that parse and a hit skips the tree list and parse for the same commit, parser version, and import roots. The per-file parse cap is 1 MiB. A synthetic run of 100005 lines is recorded in `docs/validation.md`. A cache hit on that run was faster and used more peak memory, because both commit records are decoded at once.
+- `PATH` 上の `git` 実行ファイルは信頼します。置き換えられた Git のバイナリは、これらのフラグを無視できます。
+- リポジトリローカルの設定は、このツールが実行するコマンドについて、hook、外部 diff、textconv、fsmonitor、credential helper、許可した alias、protocol、リネーム上限を上書きします。この CLI の外で使う他の Git ツールは変わりません。組み込みの Git コマンドを alias で置き換えることはありません。空の alias 設定は、重ねた防御です。
+- `protocol.allow=never` は、これらのコマンドについて Git の通信を止めます。OS のファイアウォールではありません。Windows や WSL でのネットワーク制御は別の手段です。Git を起動できるよう `HOME` は渡したままです。信頼した Git が、コマンドが要求した場合に認証情報ストアを読むことはあり得ます。これらのコマンドはそれを要求しません。
+- 再解析点の確認のあと、リネームの前に出力ディレクトリへ作られたシンボリックリンクが、その隙間で勝つことがあります。このツールはその間のロックを持ちません。
+- 会社のリモート認証は、HTTPS のクライアント証明書を含め、レビュー前にリポジトリを取得した承認済み Git クライアントに残します。このツールは証明書も鍵も設定しません。
+- `--cache` が無いとき、索引は選択した両方の commit にある通常の `.py` blob をそれぞれ 1 回読みます。そのコストは Python ツリーの大きさに従い、変更ファイル数とツリーの大きさの積にはなりません。`--cache` はその解析を残し、同じ commit、パーサの版、import の起点で当たれば、ツリーの列挙と解析を飛ばします。ファイルごとの解析上限は 1 MiB です。100005 行の合成実行は `docs/validation.md` に記録しています。その実行のキャッシュヒットは速く、ピークメモリは増えました。両方の commit の記録を同時にデコードするためです。
 
-Reviewed project scripts, hooks, tests, and package managers are not executed. File contents come from Git objects for the selected commits.
+レビュー対象のプロジェクトのスクリプト、hook、テスト、パッケージマネージャは実行しません。ファイル内容は、選択した commit の Git オブジェクトから取ります。
 
-## Tests
+## テスト
 
 ```powershell
 $env:PYTHONPATH = "src"
@@ -108,20 +108,20 @@ python -m unittest discover -s tests -v
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
-The tests build temporary Git repositories. They do not read a company repository.
+テストは一時的な Git リポジトリを作ります。会社のリポジトリは読みません。
 
-## Troubleshooting
+## トラブルシューティング
 
-`git executable was not found` means `git` is not on `PATH`.
+`git executable was not found` は、`git` が `PATH` に無いことを意味します。
 
-`cannot resolve revision to a commit` means the ref is missing or does not peel to a commit. The original text is not passed to `git diff`.
+`cannot resolve revision to a commit` は、ref が無い、または commit までたどれないことを意味します。元の文字列は `git diff` へ渡しません。
 
-`revision must be a local Git revision, not a URL or remote helper` means the argument contained `://` or `ext::`. The tool does not print that argument back.
+`revision must be a local Git revision, not a URL or remote helper` は、引数に `://` または `ext::` が含まれていたことを意味します。このツールはその引数を表示しません。
 
-`refusing to write through a symlink` means a report path in the output directory is a reparse point. Remove it and choose a normal directory outside the repository.
+`refusing to write through a symlink` は、出力ディレクトリ内のレポートパスが再解析点であることを意味します。それを除き、リポジトリの外の通常のディレクトリを選んでください。
 
-`no merge base exists` means `--comparison merge-base` cannot choose a three-dot base. `--comparison direct` can still diff the two commits.
+`no merge base exists` は、`--comparison merge-base` が three-dot の起点を選べないことを意味します。`--comparison direct` なら、2つの commit の差分は取れます。
 
-`output directory must be outside the repository` or `parse cache directory must be outside the repository` means that path would create files in the work tree. Choose a directory beside the repository.
+`output directory must be outside the repository` または `parse cache directory must be outside the repository` は、そのパスが作業ツリーの中にファイルを作ることを意味します。リポジトリの隣のディレクトリを選んでください。
 
-`The work tree or index differs from HEAD` is a warning, not a failure. Commit or discard the local edits before review if the committed range is not the content you intend to inspect; the tool will not inspect those edits for you.
+`The work tree or index differs from HEAD` は警告であり、失敗ではありません。見たい内容が commit 済みの範囲でないときは、レビューの前にローカルの編集を commit するか捨ててください。このツールはその編集を代わりに調べません。
