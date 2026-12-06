@@ -145,6 +145,12 @@ def _sha(value: object, label: str) -> str:
     return value
 
 
+def require_source_path(value: object) -> str:
+    """Return a repository-relative TypeScript or HTML path."""
+
+    return _path(value, "path")
+
+
 def _path(value: object, label: str) -> str:
     if not isinstance(value, str):
         raise UsageError(f"{label} must be a relative repository path")

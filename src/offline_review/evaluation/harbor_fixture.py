@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from offline_review.models import UsageError
+
 BASE_FILES: dict[str, str] = {
     "tsconfig.json": """\
 {
@@ -637,3 +639,40 @@ export const selectBeaconName = createSelector(selectBeaconState, (state) => {
         "2026-01-15T00:12:00+00:00",
     ),
 )
+
+
+@dataclass(frozen=True, slots=True)
+class RepairSpec:
+    """A repair review whose parent is the named defect commit."""
+
+    case_id: str
+    repairs: str
+    message: str
+    when: str
+
+
+REPAIRS: tuple[RepairSpec, ...] = (
+    RepairSpec("CLEAN-003", "ANG-001", "restore beacon load pipeline", "2026-01-15T00:13:00+00:00"),
+    RepairSpec("CLEAN-004", "ANG-002", "restore beacon save state", "2026-01-15T00:14:00+00:00"),
+    RepairSpec("CLEAN-005", "ANG-003", "restore beacon name projection", "2026-01-15T00:15:00+00:00"),
+    RepairSpec("CLEAN-006", "ANG-004", "restore beacon navigation", "2026-01-15T00:16:00+00:00"),
+    RepairSpec("CLEAN-007", "ANG-005", "restore beacon save errors", "2026-01-15T00:17:00+00:00"),
+    RepairSpec("CLEAN-008", "ANG-006", "restore beacon form save", "2026-01-15T00:18:00+00:00"),
+    RepairSpec("CLEAN-009", "ANG-007", "restore beacon detail request", "2026-01-15T00:19:00+00:00"),
+    RepairSpec("CLEAN-010", "ANG-008", "restore beacon save result", "2026-01-15T00:20:00+00:00"),
+    RepairSpec("CLEAN-011", "ANG-009", "restore beacon name subscription", "2026-01-15T00:21:00+00:00"),
+    RepairSpec("CLEAN-012", "ANG-010", "restore beacon save guard", "2026-01-15T00:22:00+00:00"),
+)
+
+
+def source_after_patch(case: CasePatch) -> str:
+    """Return the one changed file after the defect or clean edit."""
+
+    text = BASE_FILES[case.path]
+    for old, new in ((case.old, case.new), *case.also):
+        if text.count(old) != 1:
+            raise UsageError(f"{case.case_id} edit is not unique")
+        text = text.replace(old, new, 1)
+    if text == BASE_FILES[case.path]:
+        raise UsageError(f"{case.case_id} did not change the baseline")
+    return text

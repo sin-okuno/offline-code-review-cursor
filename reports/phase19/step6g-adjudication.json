@@ -1,0 +1,96 @@
+{
+  "entries": [
+    {
+      "actor": "reviewer",
+      "automatic_class": "needs_manual_review",
+      "base_commit": "1da882dfca3c24824625282bfead94b4dbdb8c1e",
+      "case_id": "ANG-002",
+      "decision": "true_positive",
+      "finding_id": "F-001",
+      "head_commit": "1a98ab8eadb772267e9cb929048d1d2611bf1ba8",
+      "previous_decision": "needs_manual_review",
+      "reason": "引用は state.beacons.push と return state で、行43は一次範囲40-43に入る。saveBeaconSuccess はその reducer の on 対象である。",
+      "recorded_at": "2026-12-06T00:40:47+00:00",
+      "run_id": "run-2f40b4a035582a44"
+    },
+    {
+      "actor": "reviewer",
+      "automatic_class": "needs_manual_review",
+      "base_commit": "1da882dfca3c24824625282bfead94b4dbdb8c1e",
+      "case_id": "ANG-003",
+      "decision": "true_positive",
+      "finding_id": "F-001",
+      "head_commit": "c62df61973335c51d5b0266b5f09aa5f2611a21d",
+      "previous_decision": "needs_manual_review",
+      "reason": "引用 return state.notice は selectBeaconName の欠陥行で、報告行12はその関数の宣言行である。",
+      "recorded_at": "2026-12-06T00:40:47+00:00",
+      "run_id": "run-45237a46c6f510c6"
+    },
+    {
+      "actor": "reviewer",
+      "automatic_class": "needs_manual_review",
+      "base_commit": "1da882dfca3c24824625282bfead94b4dbdb8c1e",
+      "case_id": "ANG-004",
+      "decision": "true_positive",
+      "finding_id": "F-001",
+      "head_commit": "06e7fedb5a38d770da965a18ce6b54a1cc062a07",
+      "previous_decision": "needs_manual_review",
+      "reason": "引用は ofType(saveBeacon) と navigate で、影響は保存未成功でも遷移するとしており、保存開始時の遷移という欠陥と同じである。",
+      "recorded_at": "2026-12-06T00:40:48+00:00",
+      "run_id": "run-2b2e0c38349dafc5"
+    },
+    {
+      "actor": "reviewer",
+      "automatic_class": "needs_manual_review",
+      "base_commit": "1da882dfca3c24824625282bfead94b4dbdb8c1e",
+      "case_id": "ANG-005",
+      "decision": "true_positive",
+      "finding_id": "F-001",
+      "head_commit": "17057b42c2b792c7a0b537245a4fb21c9b849e09",
+      "previous_decision": "needs_manual_review",
+      "reason": "引用は status 0 と message network の失敗 action で、汎用 network 失敗への置き換えを指している。",
+      "recorded_at": "2026-12-06T00:40:48+00:00",
+      "run_id": "run-284fca4297276572"
+    },
+    {
+      "actor": "reviewer",
+      "automatic_class": "needs_manual_review",
+      "base_commit": "1da882dfca3c24824625282bfead94b4dbdb8c1e",
+      "case_id": "ANG-007",
+      "decision": "true_positive",
+      "finding_id": "F-001",
+      "head_commit": "56218f40f5b3f3ce40bb9e2db2c0586ab4f27354",
+      "previous_decision": "needs_manual_review",
+      "reason": "引用は loadBeaconDetail に fallbackId を渡す行で、選択 id と異なる詳細要求という欠陥と同じである。報告行34は別関数の閉じ括弧である。",
+      "recorded_at": "2026-12-06T00:40:48+00:00",
+      "run_id": "run-d2a1bffd135a5166"
+    },
+    {
+      "actor": "reviewer",
+      "automatic_class": "needs_manual_review",
+      "base_commit": "1da882dfca3c24824625282bfead94b4dbdb8c1e",
+      "case_id": "ANG-008",
+      "decision": "false_positive",
+      "finding_id": "F-001",
+      "head_commit": "24426a5095677570a39d8c5a66ca10884d096d07",
+      "previous_decision": "needs_manual_review",
+      "reason": "説明は失敗時にも遷移するとしており、成功 action が送られず一覧が更新されない欠陥とは別である。",
+      "recorded_at": "2026-12-06T00:40:48+00:00",
+      "run_id": "run-7bb855649217c407"
+    },
+    {
+      "actor": "reviewer",
+      "automatic_class": "pending_manual_review",
+      "base_commit": "17057b42c2b792c7a0b537245a4fb21c9b849e09",
+      "case_id": "CLEAN-007",
+      "decision": "false_positive",
+      "finding_id": "F-001",
+      "head_commit": "47ac2a7fe4dfbb786055b60eb555356bf2bd183e",
+      "previous_decision": "needs_manual_review",
+      "reason": "引用の error.status は戻した正しい失敗処理で、of が常に observable を返すという指摘は欠陥ではない。",
+      "recorded_at": "2026-12-06T00:40:49+00:00",
+      "run_id": "run-e21e582359ac23e6"
+    }
+  ],
+  "schema_version": "1.0"
+}

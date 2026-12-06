@@ -25,6 +25,11 @@ from offline_review.evaluation.commands import (
     add_evaluation_parsers,
     run_evaluate_context,
     run_evaluate_findings,
+    run_prepare_review,
+    run_record_adjudication,
+    run_run_review,
+    run_score_review,
+    run_summarize_reviews,
 )
 from offline_review.reporters import write_reports
 
@@ -171,6 +176,16 @@ def main(argv: list[str] | None = None) -> int:
             return run_evaluate_context(args)
         if args.command == "evaluate-findings":
             return run_evaluate_findings(args)
+        if args.command == "prepare-review":
+            return run_prepare_review(args)
+        if args.command == "run-review":
+            return run_run_review(args)
+        if args.command == "score-review":
+            return run_score_review(args)
+        if args.command == "summarize-reviews":
+            return run_summarize_reviews(args)
+        if args.command == "record-adjudication":
+            return run_record_adjudication(args)
         parser.print_help(sys.stderr)
         return 2
     except UsageError as exc:

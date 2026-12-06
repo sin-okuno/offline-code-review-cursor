@@ -1,0 +1,20 @@
+{
+  "ambiguous": false,
+  "base_revision": "345362e208ffc852e070d5deee361e7523bd3397",
+  "buggy_revision": "25a7f144e142cc31d3ff371ace00727a27ce523b",
+  "case_id": "CLEAN-003",
+  "case_kind": "clean",
+  "expected_behavior": "The edited file matches the baseline text.",
+  "expected_finding": "No defect is expected",
+  "match_terms": [],
+  "primary_locations": [],
+  "reproduction": "The head blob of the edited path equals the baseline file.",
+  "required_context": [],
+  "schema_version": "1.0",
+  "severity": "low",
+  "tags": [
+    "angular",
+    "clean"
+  ],
+  "title": "restore beacon load pipeline"
+}

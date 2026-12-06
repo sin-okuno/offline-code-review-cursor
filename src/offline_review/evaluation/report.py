@@ -52,10 +52,17 @@ def render_markdown(report: dict[str, object]) -> str:
         "f1",
         "context_sufficiency_rate",
         "false_positives_per_clean_case",
+        "clean_case_false_positive_rate",
         "true_positives",
         "false_positives",
         "false_negatives",
         "operational_proof",
+        "quality_claim",
+        "quality_measurement",
+        "reason",
+        "held_cases",
+        "not_evaluated_cases",
+        "decided_cases",
     ):
         if key in report:
             lines.append(f"- {key}: {report[key]}")

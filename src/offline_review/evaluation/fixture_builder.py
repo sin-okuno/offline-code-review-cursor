@@ -7,7 +7,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from offline_review.evaluation.harbor_fixture import BASE_FILES, CASES, CasePatch
+from offline_review.evaluation.harbor_fixture import BASE_FILES, CASES, REPAIRS, CasePatch, RepairSpec, source_after_patch
 from offline_review.evaluation.schemas import validate_ground_truth
 from offline_review.models import UsageError
 from offline_review.typescript_index import scan_typescript
@@ -47,6 +47,7 @@ def build_fixture(repo: Path, cases_dir: Path) -> tuple[Path, tuple[dict[str, ob
         target = cases_dir / f"{case.case_id}.json"
         target.write_text(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         written.append(document)
+    _append_repairs(repo, cases_dir, written)
     _git(repo, "checkout", "baseline")
     manifest = {
         "base_revision": baseline,
@@ -71,15 +72,69 @@ def main() -> int:
     return 0
 
 
+def _append_repairs(repo: Path, cases_dir: Path, written: list[dict[str, object]]) -> None:
+    """Commit each repair on top of its defect head. Earlier commits stay put."""
+
+    defects = {item.case_id: item for item in CASES}
+    heads = {str(item["case_id"]): str(item["buggy_revision"]) for item in written}
+    for repair in REPAIRS:
+        defect = defects[repair.repairs]
+        parent = heads[repair.repairs]
+        _git(repo, "checkout", "-B", _branch(repair.case_id), parent)
+        restored = BASE_FILES[defect.path]
+        _write_files(repo, {defect.path: restored})
+        _assert_sources({defect.path: restored})
+        head = _commit(repo, repair.message, repair.when)
+        if _git(repo, "rev-parse", "HEAD^").stdout.decode().strip() != parent:
+            raise UsageError(f"{repair.case_id} is not parented on {repair.repairs}")
+        names = [
+            line.replace("\\", "/")
+            for line in _git(
+                repo,
+                "diff",
+                "--name-only",
+                "--no-ext-diff",
+                "--no-textconv",
+                parent,
+                head,
+            ).stdout.decode().splitlines()
+            if line
+        ]
+        if names != [defect.path]:
+            raise UsageError(f"{repair.case_id} did not change only {defect.path}")
+        if (repo.joinpath(*defect.path.split("/"))).read_text(encoding="utf-8") != restored:
+            raise UsageError(f"{repair.case_id} did not restore the baseline file")
+        document = _repair_document(repair, parent, head)
+        validate_ground_truth(document)
+        (cases_dir / f"{repair.case_id}.json").write_text(
+            json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        written.append(document)
+
+
+def _repair_document(repair: RepairSpec, parent: str, head: str) -> dict[str, object]:
+    return {
+        "ambiguous": False,
+        "base_revision": parent,
+        "buggy_revision": head,
+        "case_id": repair.case_id,
+        "case_kind": "clean",
+        "expected_behavior": "The edited file matches the baseline text.",
+        "expected_finding": "No defect is expected",
+        "match_terms": [],
+        "primary_locations": [],
+        "reproduction": "The head blob of the edited path equals the baseline file.",
+        "required_context": [],
+        "schema_version": "1.0",
+        "severity": "low",
+        "tags": ["angular", "clean"],
+        "title": repair.message,
+    }
+
+
 def _apply(case: CasePatch) -> str:
-    text = BASE_FILES[case.path]
-    for old, new in ((case.old, case.new), *case.also):
-        if text.count(old) != 1:
-            raise UsageError(f"{case.case_id} edit is not unique")
-        text = text.replace(old, new, 1)
-    if text == BASE_FILES[case.path]:
-        raise UsageError(f"{case.case_id} did not change the baseline")
-    return text
+    return source_after_patch(case)
 
 
 def _ground_truth(case: CasePatch, text: str, base: str, head: str) -> dict[str, object]:

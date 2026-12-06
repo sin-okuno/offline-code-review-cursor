@@ -1,0 +1,20 @@
+{
+  "ambiguous": false,
+  "base_revision": "6ebffb7f5c7d898134819482e2d6acc60e2444ea",
+  "buggy_revision": "c25c02c92a5fe60289c4c54e3389f6bfe0985650",
+  "case_id": "CLEAN-008",
+  "case_kind": "clean",
+  "expected_behavior": "The edited file matches the baseline text.",
+  "expected_finding": "No defect is expected",
+  "match_terms": [],
+  "primary_locations": [],
+  "reproduction": "The head blob of the edited path equals the baseline file.",
+  "required_context": [],
+  "schema_version": "1.0",
+  "severity": "low",
+  "tags": [
+    "angular",
+    "clean"
+  ],
+  "title": "restore beacon form save"
+}

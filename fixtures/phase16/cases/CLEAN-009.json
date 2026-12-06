@@ -1,0 +1,20 @@
+{
+  "ambiguous": false,
+  "base_revision": "56218f40f5b3f3ce40bb9e2db2c0586ab4f27354",
+  "buggy_revision": "dc34e67e91d7134f443e2304af0421c38d653892",
+  "case_id": "CLEAN-009",
+  "case_kind": "clean",
+  "expected_behavior": "The edited file matches the baseline text.",
+  "expected_finding": "No defect is expected",
+  "match_terms": [],
+  "primary_locations": [],
+  "reproduction": "The head blob of the edited path equals the baseline file.",
+  "required_context": [],
+  "schema_version": "1.0",
+  "severity": "low",
+  "tags": [
+    "angular",
+    "clean"
+  ],
+  "title": "restore beacon detail request"
+}

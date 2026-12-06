@@ -1,0 +1,20 @@
+{
+  "ambiguous": false,
+  "base_revision": "c62df61973335c51d5b0266b5f09aa5f2611a21d",
+  "buggy_revision": "9005737cfe43f60419571f59389a8aba809cda5e",
+  "case_id": "CLEAN-005",
+  "case_kind": "clean",
+  "expected_behavior": "The edited file matches the baseline text.",
+  "expected_finding": "No defect is expected",
+  "match_terms": [],
+  "primary_locations": [],
+  "reproduction": "The head blob of the edited path equals the baseline file.",
+  "required_context": [],
+  "schema_version": "1.0",
+  "severity": "low",
+  "tags": [
+    "angular",
+    "clean"
+  ],
+  "title": "restore beacon name projection"
+}
